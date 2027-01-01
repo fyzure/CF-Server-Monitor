@@ -89,6 +89,11 @@
           >{{ trans.settings }}</button>
           <button
             class="tab-btn"
+            :class="{ active: activeTab === 'provider' }"
+            @click="activeTab = 'provider'"
+          >{{ trans.providerTab }}</button>
+          <button
+            class="tab-btn"
             :class="{ active: activeTab === 'database' }"
             @click="activeTab = 'database'"
           >{{ trans.dbManagement }}</button>
@@ -157,6 +162,13 @@
           @send-test-notification="sendTestNotification"
           @query-d1-usage="queryD1Usage"
           @alert-message="alertMessage = $event"
+        />
+
+        <ProviderTrafficPanel
+          :trans="trans"
+          :active-tab="activeTab"
+          :servers="servers"
+          :selected-api-index="selectedApiIndex"
         />
 
         <DatabasePanel
@@ -604,6 +616,7 @@ import AdminLogin from './components/AdminLogin.vue'
 import ServerTable from './components/ServerTable.vue'
 import SettingsPanel from './components/SettingsPanel.vue'
 import DatabasePanel from './components/DatabasePanel.vue'
+import ProviderTrafficPanel from './components/ProviderTrafficPanel.vue'
 import ThemeStorePanel from './components/ThemeStorePanel.vue'
 import DonationPanel from './components/DonationPanel.vue'
 import EditServerModal from './components/EditServerModal.vue'

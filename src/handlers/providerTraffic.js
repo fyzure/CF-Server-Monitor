@@ -1,68 +1,35 @@
-import { clearServersListCache, getAllServers } from '../utils/cache.js';
+import { createBadRequestResponse, createSuccessResponse } from '../utils/errors.js';
+import { ProviderError } from '../services/providerTraffic/http.js';
 import {
-  PROVIDER_TRAFFIC_FUTURE_TOLERANCE_MS,
-  PROVIDER_TRAFFIC_MAX_ITEMS,
-  PROVIDER_TRAFFIC_MAX_REQUEST_BYTES
-} from '../utils/config.js';
-import {
-  AppError,
-  createBadRequestResponse,
-  createErrorResponse,
-  createSuccessResponse,
-  createUnauthorizedResponse
-} from '../utils/errors.js';
-import { saveProviderTraffic } from '../utils/providerTraffic.js';
+  clearProviderCredentials,
+  collectProviderTraffic,
+  getProviderTrafficStatus,
+  saveProviderCredentials
+} from '../services/providerTraffic/index.js';
 
-function isByteCount(value) {
-  return Number.isSafeInteger(value) && value >= 0;
-}
-
-function normalizeItem(item, now) {
-  if (!item || typeof item !== 'object') return null;
-  const { id, used_bytes, limit_bytes, fetched_at } = item;
-  if (typeof id !== 'string' || !id) return null;
-  if (!isByteCount(used_bytes) || !isByteCount(limit_bytes)) return null;
-  if (!Number.isSafeInteger(fetched_at) || fetched_at <= 0) return null;
-  if (fetched_at > now + PROVIDER_TRAFFIC_FUTURE_TOLERANCE_MS) return null;
-  return { id, used_bytes, limit_bytes, fetched_at: Math.min(fetched_at, now) };
-}
-
-// POST /provider-traffic：与探针 /update 使用同一个上报密钥（API_SECRET）。
-export async function handleProviderTraffic(request, env) {
-  let data;
+// 以下操作都由 handleAdminAPI 先校验管理员登录。响应里永远不包含已保存的凭据。
+const respond = async (env, operation) => {
   try {
-    const body = await request.text();
-    if (body.length > PROVIDER_TRAFFIC_MAX_REQUEST_BYTES) {
-      return createErrorResponse(new AppError('Payload too large', 413), false);
-    }
-    data = JSON.parse(body);
-  } catch (_) {
-    return createBadRequestResponse('invalidJson');
-  }
-
-  if (!data || data.secret !== env.API_SECRET) {
-    return createUnauthorizedResponse('Invalid secret');
-  }
-  if (!Array.isArray(data.items) || data.items.length === 0 || data.items.length > PROVIDER_TRAFFIC_MAX_ITEMS) {
-    return createBadRequestResponse('Invalid items');
-  }
-
-  const now = Date.now();
-  const items = data.items.map(item => normalizeItem(item, now));
-  if (items.includes(null)) return createBadRequestResponse('Invalid items');
-
-  try {
-    let knownIds = new Set((await getAllServers(env.DB)).map(server => server.id));
-    if (items.some(item => !knownIds.has(item.id))) {
-      // 列表缓存可能早于刚新增的服务器，未命中时强制刷新一次。
-      clearServersListCache();
-      knownIds = new Set((await getAllServers(env.DB)).map(server => server.id));
-    }
-    const accepted = items.filter(item => knownIds.has(item.id));
-    const unknown = items.filter(item => !knownIds.has(item.id)).map(item => item.id);
-    if (accepted.length > 0) await saveProviderTraffic(env.DB, accepted);
-    return createSuccessResponse({ success: true, saved: accepted.length, unknown });
+    await operation?.();
   } catch (e) {
-    return createErrorResponse(e);
+    if (e instanceof ProviderError) return createBadRequestResponse(`providerErr_${e.code}`);
+    // 原始错误可能带有请求内容，只记录类型。
+    console.error('[厂商流量] 操作失败:', e?.name || 'Error');
+    return createBadRequestResponse('providerErr_internal');
   }
-}
+  return createSuccessResponse({ success: true, status: await getProviderTrafficStatus(env) });
+};
+
+export const PROVIDER_TRAFFIC_ADMIN_ACTIONS = {
+  provider_traffic_status: ({ env }) => respond(env),
+  provider_traffic_save: ({ env, data }) => respond(env, () => saveProviderCredentials(env, data)),
+  provider_traffic_clear: ({ env, data }) => respond(env, () => clearProviderCredentials(env, data.provider)),
+  // 登录可能要好几秒，放到后台执行，前端轮询状态。
+  provider_traffic_test: ({ env, ctx }) => respond(env, async () => {
+    const run = collectProviderTraffic(env, { manual: true }).catch(e => {
+      console.error('[厂商流量] 手动读取失败:', e?.name || 'Error');
+    });
+    if (ctx?.waitUntil) ctx.waitUntil(run);
+    else await run;
+  })
+};

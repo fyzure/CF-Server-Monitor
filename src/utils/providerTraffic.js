@@ -1,5 +1,5 @@
 /**
- * 厂商口径的流量用量：由外部采集程序读取厂商 API 后推送，只保存用量数字，不保存任何厂商凭据。
+ * 厂商口径的流量用量：由定时任务读取（见 services/providerTraffic），这张表只保存用量数字，不保存任何厂商凭据。
  * 与探针统计的 net_rx_monthly / net_tx_monthly 相互独立，互不覆盖。
  */
 
@@ -21,7 +21,7 @@ export function clearProviderTrafficCache() {
   cache = null;
 }
 
-// 独立的新表在首次推送时创建，不改动 servers 表，也不触发“需要升级数据库”的提示。
+// 独立的新表在首次写入时创建，不改动 servers 表，也不触发“需要升级数据库”的提示。
 export async function saveProviderTraffic(db, items) {
   await db.prepare(CREATE_TABLE_SQL).run();
   // 乱序或重放的旧数据不得覆盖较新的读数。
@@ -41,7 +41,7 @@ export async function deleteProviderTraffic(db, serverId) {
   try {
     await db.prepare('DELETE FROM provider_traffic WHERE server_id = ?').bind(serverId).run();
   } catch (e) {
-    // 从未推送过厂商流量时表不存在，不影响删除服务器。
+    // 从未读取过厂商流量时表不存在，不影响删除服务器。
     debug('清理厂商流量失败:', e);
   }
   clearProviderTrafficCache();

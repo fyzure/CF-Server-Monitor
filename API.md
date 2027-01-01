@@ -28,7 +28,6 @@
   - [0.6 CORS](#06-cors)
 - [1. 探针上报接口](#1-探针上报接口)
   - [1.1](#11-post-update---指标上报agent-入口) [`POST /update`](#11-post-update---指标上报agent-入口) [- 指标上报（Agent 入口）](#11-post-update---指标上报agent-入口)
-  - [1.2 `POST /provider-traffic` - 厂商流量推送（采集程序入口）](#12-post-provider-traffic---厂商流量推送采集程序入口)
 - [2. 公开 API（前端/管理端共用）](#2-公开-api前端管理端共用)
   - [2.1](#21-get-apiconfig---获取站点配置) [`GET /api/config`](#21-get-apiconfig---获取站点配置) [- 获取站点配置](#21-get-apiconfig---获取站点配置)
   - [2.1.1](#211-post-apitheme_options---保存第三方主题配置) [`POST /api/theme_options`](#211-post-apitheme_options---保存第三方主题配置) [- 保存第三方主题配置](#211-post-apitheme_options---保存第三方主题配置)
@@ -54,6 +53,7 @@
   - [3.10](#310-action-batch_delete---批量删除) [`action: batch_delete`](#310-action-batch_delete---批量删除) [- 批量删除](#310-action-batch_delete---批量删除)
   - [3.11](#311-action-save_order---保存服务器排序) [`action: save_order`](#311-action-save_order---保存服务器排序) [- 保存服务器排序](#311-action-save_order---保存服务器排序)
   - [3.12](#312-action-send_test_notification---发送测试通知) [`action: send_test_notification`](#312-action-send_test_notification---发送测试通知) [- 发送测试通知](#312-action-send_test_notification---发送测试通知)
+  - [3.12.1 `action: provider_traffic_*` - 厂商流量](#3121-action-provider_traffic_---厂商流量)
   - [3.13](#313-action-export_servers---导出服务器) [`action: export_servers`](#313-action-export_servers---导出服务器) [- 导出服务器](#313-action-export_servers---导出服务器)
   - [3.14](#314-action-import_servers---导入服务器) [`action: import_servers`](#314-action-import_servers---导入服务器) [- 导入服务器](#314-action-import_servers---导入服务器)
 - [4. 系统维护端点](#4-系统维护端点)
@@ -505,31 +505,6 @@ CORS_ALLOWED_ORIGINS=https://status.example.com,https://admin.example.com
 1. `POST /update` 的 `metrics_history` 只写入本次请求中最新的一个样本；`wss://.../update` 首条成功指标立即写入一次，后续按服务器 `report_interval` 最多写入一次 D1。
 2. 触发 Durable Object `MetricsBroadcaster` 内部广播，统一发送 `{type:"batchUpdate", ts, updates:[...]}` 格式，前端按样本时间逐个回放。
 3. 写入 `request.cf.country`（或 `cf-ipcountry` Header）作为该条记录的 `region` 字段。~~服务端会统一转大写。~~ **2026-07-26 修订**：当前按原值入库；Cloudflare 的国家代码通常为大写，但自定义回退 Header 不会被规范化。
-
-***
-
-### 1.2 `POST /provider-traffic` - 厂商流量推送（采集程序入口）
-
-> **鉴权**：`secret` 字段 == `env.API_SECRET`（与 `/update` 相同）
-
-保存厂商 API 统计的已用流量和额度，与探针统计的月流量相互独立。采集程序见 `scripts/provider-traffic/`；厂商凭据不经过 Worker。
-
-```json
-{
-  "secret": "<API_SECRET>",
-  "items": [
-    { "id": "9b2c...", "used_bytes": 858993459200, "limit_bytes": 6442450944000, "fetched_at": 1798792419000 }
-  ]
-}
-```
-
-- `used_bytes` / `limit_bytes`：非负整数，单位字节；`limit_bytes` 为 `0` 表示厂商未给出额度
-- `fetched_at`：从厂商读取的时间（毫秒）；比已存读数更旧的推送会被忽略
-- 单次最多 100 台，请求体最大 64 KB
-
-**Response** `200 OK`：`{ "success": true, "saved": 1, "unknown": [] }`，`unknown` 是 cf-monitor 里不存在的服务器 ID。错误：`400 invalidJson` / `400 Invalid items` / `401 Invalid secret` / `413 Payload too large`。
-
-数据存在独立的 D1 表 `provider_traffic`，首次推送时自动创建，无需执行数据库升级。
 
 ***
 
@@ -1154,7 +1129,7 @@ https://github.com/<owner>/<theme-repo>/tree/<commit-or-branch>[/theme-subdir]
   ```
 - Body（JSON）：
   ```json
-  { "action": "<one of: login|clear_theme_preview_auth|get_settings|start_theme_preview|list|d1_usage|send_test_notification|save_settings|save_theme_options|add|delete|save_order|edit|batch_delete|export_servers|import_servers>", ...payload }
+  { "action": "<one of: login|clear_theme_preview_auth|get_settings|start_theme_preview|list|d1_usage|send_test_notification|provider_traffic_status|provider_traffic_save|provider_traffic_clear|provider_traffic_test|save_settings|save_theme_options|add|delete|save_order|edit|batch_delete|export_servers|import_servers>", ...payload }
   ```
 
 **Turnstile**：
@@ -1700,6 +1675,25 @@ UUID 缺失或格式非法时返回 `400 { "error": "invalidServerId", "code": 4
 
 ***
 
+### 3.12.1 `action: provider_traffic_*` - 厂商流量
+
+> **鉴权**：JWT。需要在 Worker 上设置 Secret `PROVIDER_CREDENTIALS_KEY`（至少 32 个字符的随机值）。
+
+| action | 参数 | 说明 |
+| ------ | ---- | ---- |
+| `provider_traffic_status` | - | 各机器是否已填写凭据、最近一次读取结果、RAKsmart 自动登录是否停用 |
+| `provider_traffic_save` | `raksmart: { username, password, machines: [{ server_id, product_id }] }`、`racknerd: { machines: [{ server_id, key, hash }] }` | 整体保存；两项凭据都留空表示不修改，未列出的机器会被移除 |
+| `provider_traffic_clear` | `provider`: `raksmart` / `racknerd` | 清除凭据和已有读数，保留机器对应关系 |
+| `provider_traffic_test` | - | 在后台立即读取一次，用 `provider_traffic_status` 轮询结果（`running`） |
+
+**Response** `200 OK`：`{ "success": true, "status": { ... } }`。错误为 `400 providerErr_<code>`。
+
+- 凭据只写不读：任何接口都不返回已保存的值，也不在 `export_servers` 里。
+- 凭据和 RAKsmart 会话用 AES-GCM 加密后存入独立的 D1 表 `provider_vault`；更换 `PROVIDER_CREDENTIALS_KEY` 后旧值无法解密，需要重新填写。
+- RAKsmart 登录被拒绝或要求验证时停用自动登录，直到重新保存账号或手动测试。
+
+***
+
 ### 3.13 `action: export_servers` - 导出服务器
 
 导出 `servers` 全表（按 `sort_order` 升序）与站点/外观设置，不含历史指标。`settings` 是合并默认值后的生效值，源站未配置过的字段也会带默认值过去。
@@ -1891,7 +1885,7 @@ UUID 缺失或格式非法时返回 `400 { "error": "invalidServerId", "code": 4
 | `expire_date`                                 | string             | 到期日 `YYYY-MM-DD`          |
 | `traffic_limit`                               | string             | 流量上限文本                    |
 | `traffic_calc_type`                           | string             | `total` / 其他              |
-| `provider_traffic`                            | object \| null     | 厂商统计流量 `{ used_bytes, limit_bytes, fetched_at, stale }`；没有推送过为 `null`，超过 50 分钟没有新读数时 `stale` 为 `true`。仅 `/api/servers`、`/api/server` 返回 |
+| `provider_traffic`                            | object \| null     | 厂商统计流量 `{ used_bytes, limit_bytes, fetched_at, stale }`；没有读取过为 `null`，超过 90 分钟没有新读数时 `stale` 为 `true`。仅 `/api/servers`、`/api/server` 返回 |
 | `interface`                                   | string             | 指定网卡统计，多个用英文逗号分隔；空值保持自动汇总 |
 | `reset_day`                                   | number             | 流量重置日 `0..31`；`0` 表示不重置 |
 | `collect_interval`                            | number             | 采集间隔枚举：`0` / `1` / `2` / `5` / `10` 秒 |

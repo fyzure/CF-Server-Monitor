@@ -151,6 +151,7 @@ Go Agent 的完整更新记录见 [cfsm-agent releases](https://github.com/huila
 | `CF_ACCOUNT_ID`        | 是  | Cloudflare Account ID    |
 | `D1_DATABASE_ID`       | 是  | D1 数据库 ID                |
 | `API_SECRET`           | 是  | Agent 上报密钥和初始后台密码        |
+| `PROVIDER_CREDENTIALS_KEY` | 否  | 加密厂商流量账号信息的随机密钥（至少 32 个字符），用“厂商流量”功能时才需要；更换后要重新填写账号 |
 | `CORS_ALLOWED_ORIGINS` | 否  | 允许跨域访问 API 的来源，多个用英文逗号分隔 |
 
 推送到 `main` 分支会自动部署，也可以在 Actions 页面手动运行 `Deploy to Cloudflare Workers` 工作流。
