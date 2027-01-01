@@ -54,7 +54,7 @@ test('servers API 在还没有读取过（表不存在）时返回 null', async 
 test('保存后两个读取接口都返回用量，其他服务器不受影响', async () => {
   const fetchedAt = Date.now() - 1000;
   await saveProviderTraffic(db, [{ id: 'rn', used_bytes: 800 * GB, limit_bytes: 6000 * GB, fetched_at: fetchedAt }]);
-  const expected = { used_bytes: 800 * GB, limit_bytes: 6000 * GB, fetched_at: fetchedAt, stale: false };
+  const expected = { used_bytes: 800 * GB, limit_bytes: 6000 * GB, fetched_at: fetchedAt, stale: false, nic_rx_bytes: 0, nic_tx_bytes: 0 };
   const servers = await readServers();
   assert.deepEqual(servers.rn.provider_traffic, expected);
   assert.equal(servers.other.provider_traffic, null);
