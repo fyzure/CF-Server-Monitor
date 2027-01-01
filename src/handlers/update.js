@@ -12,6 +12,7 @@ import { createErrorResponse, createUnauthorizedResponse, createBadRequestRespon
 import { ensureServerOptimization } from '../database/indexOptimization.js';
 import { getResourceAlertConfig, getWssReportScheduleState, isWssReportConfigured, loadSiteSettings, normalizeBooleanSetting } from '../utils/settings.js';
 import { cacheLatestReportUpdate } from '../utils/latestReportCache.js';
+import { getProviderTraffic } from '../utils/providerTraffic.js';
 import {
   hasRecentFrontendRealtimeActivity,
   markFrontendRealtimeActive
@@ -780,7 +781,11 @@ async function handleUpdateCore(request, env, ctx, discovery, authState = null) 
       const settings = await loadSiteSettings(env.DB);
       if (authState) authState.ua = settings.ua;
       const wssStateHeaders = buildAgentWssStateHeaders(settings);
-      const descriptor = await describeAgentConfig(serverDetail, settings, clientConfigSchema);
+      const descriptor = await describeAgentConfig(
+        { ...serverDetail, provider_traffic: await getProviderTraffic(env.DB, id) },
+        settings,
+        clientConfigSchema
+      );
       const clientConfigMd5 = (request.headers.get(AGENT_CONFIG_MD5_HEADER) || '').trim().toLowerCase();
       const hasCorrection = descriptor.correction !== null;
       const md5Changed = clientConfigMd5 !== descriptor.md5;

@@ -104,8 +104,8 @@
       </div>
       <div v-if="sysConfig.show_tf" class="server-card-limit-section" :title="trafficLimitTitle || null">
         <div class="server-card-limit-header">
-          <span>{{ trans.monthlyTraffic }}</span>
-          <span>{{ trafficLimitText }}<template v-if="trafficLimitSummary"> | {{ trafficLimitPercentText }}%</template></span>
+          <span>{{ usesProviderTraffic ? trans.providerTraffic : trans.monthlyTraffic }}</span>
+          <span>{{ trafficLimitText }}<template v-if="trafficLimitSummary"> | {{ trafficLimitPercentText }}%</template><template v-if="trafficStaleText">{{ ` ${trafficStaleText}` }}</template></span>
         </div>
         <div class="server-card-limit-bar">
           <div v-if="trafficLimitSummary" class="server-card-limit-fill" :style="{ width: Math.min(100, trafficUsagePercent) + '%', background: getUsageColor(trafficUsagePercent) }"></div>
@@ -165,6 +165,8 @@ const {
   trafficUsagePercent,
   trafficLimitPercentText,
   trafficLimitTitle,
+  trafficStaleText,
+  usesProviderTraffic,
   trafficLimitText,
   netInSpeed,
   netOutSpeed,

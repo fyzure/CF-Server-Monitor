@@ -8,15 +8,18 @@ export const getTrafficUsageBytes = (server) => {
   return rx + tx
 }
 
-// 额度用量：厂商统计有效时优先（超额按它计费），过期或缺失时回退探针统计；两者都没有额度时返回 null。
+// 额度用量：接入厂商流量的服务器始终用厂商最近一次的用量和上限（过期时由页面标出时间），
+// 其他服务器用探针统计；没有额度时返回 null。
 export const getTrafficLimitSummary = (server) => {
   const provider = server.provider_traffic
-  if (provider && !provider.stale && provider.limit_bytes > 0) {
+  if (provider) {
     return {
       source: 'provider',
       usedBytes: provider.used_bytes,
       limitBytes: provider.limit_bytes,
-      percent: (provider.used_bytes / provider.limit_bytes) * 100
+      percent: provider.limit_bytes > 0 ? (provider.used_bytes / provider.limit_bytes) * 100 : 0,
+      fetchedAt: provider.fetched_at,
+      stale: Boolean(provider.stale)
     }
   }
 
@@ -28,6 +31,17 @@ export const getTrafficLimitSummary = (server) => {
     source: 'agent',
     usedBytes,
     limitBytes,
-    percent: (usedBytes / limitBytes) * 100
+    percent: (usedBytes / limitBytes) * 100,
+    stale: false
   }
+}
+
+// 厂商读数过期时显示它是多久以前的，例如“⏱ 3小时前”。
+export const getTrafficStaleText = (summary, lang, now = Date.now()) => {
+  if (!summary?.stale) return ''
+  const minutes = Math.max(1, Math.round((now - summary.fetchedAt) / 60000))
+  const [value, unit] = minutes < 120
+    ? [minutes, 'minute']
+    : minutes < 2880 ? [Math.round(minutes / 60), 'hour'] : [Math.round(minutes / 1440), 'day']
+  return `⏱ ${new Intl.RelativeTimeFormat(lang).format(-value, unit)}`
 }

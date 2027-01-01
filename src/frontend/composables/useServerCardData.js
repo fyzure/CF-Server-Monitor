@@ -4,7 +4,7 @@ import { getPublicAssetUrl } from '../utils/config'
 import { currentLang, useTranslation } from '../utils/i18n'
 import { LATENCY_WINDOW, PING } from '../utils/constants'
 import { formatBillingPrice } from '../utils/server.js'
-import { getTrafficLimitSummary } from '../utils/trafficUsage.js'
+import { getTrafficLimitSummary, getTrafficStaleText } from '../utils/trafficUsage.js'
 
 export const DEFAULT_SERVER_CARD_CONFIG = {
   show_price: true,
@@ -115,9 +115,14 @@ export function useServerCardData(props) {
   })
 
   const trafficLimitSummary = computed(() => getTrafficLimitSummary(props.server))
+  const usesProviderTraffic = computed(() => trafficLimitSummary.value?.source === 'provider')
+  const trafficStaleText = computed(() => getTrafficStaleText(trafficLimitSummary.value, currentLang.value))
+  const trafficLimitBytesText = computed(() => (
+    trafficLimitSummary.value?.limitBytes > 0 ? formatBytes(trafficLimitSummary.value.limitBytes) : '∞'
+  ))
   const trafficLimitTitle = computed(() => (
-    trafficLimitSummary.value?.source === 'provider'
-      ? `${trans.value.providerTraffic}: ${formatBytes(trafficLimitSummary.value.usedBytes)} / ${formatBytes(trafficLimitSummary.value.limitBytes)}`
+    usesProviderTraffic.value
+      ? `${trans.value.providerTraffic}: ${trafficLimitText.value} ${trafficStaleText.value}`.trim()
       : ''
   ))
 
@@ -129,7 +134,7 @@ export function useServerCardData(props) {
   })
   const trafficLimitText = computed(() => {
     if (trafficLimitSummary.value){
-      return `${formatBytes(trafficLimitSummary.value.usedBytes)} / ${formatBytes(trafficLimitSummary.value.limitBytes)}`
+      return `${formatBytes(trafficLimitSummary.value.usedBytes)} / ${trafficLimitBytesText.value}`
     }else{
       return `↓ ${totalRxMonthly.value} ↑ ${totalTxMonthly.value}`
     }
@@ -454,6 +459,9 @@ export function useServerCardData(props) {
     trafficUsagePercent,
     trafficUsagePercentText,
     trafficLimitTitle,
+    trafficLimitBytesText,
+    trafficStaleText,
+    usesProviderTraffic,
     trafficLimitPercentText,
     trafficLimitText,
     tagList,

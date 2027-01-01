@@ -372,3 +372,29 @@ test('解析与会话：异常内容不当成流量', async () => {
   jar.store(billing, ['a=; expires=Thu, 01-Jan-1970 00:00:01 GMT; path=/']);
   assert.equal(jar.header(billing), 'b=2; c=3');
 });
+
+test('开始或停止使用厂商流量时通知对应的探针，平时读取不通知', async () => {
+  const notified = [];
+  const requestEnv = {
+    ...env,
+    METRICS_BROADCASTER: {
+      idFromName: name => name,
+      get: () => ({ fetch: async (_url, options) => { notified.push(JSON.parse(options.body).serverId); return new Response('{}'); } })
+    }
+  };
+  const taken = () => notified.splice(0).sort();
+  const { fetch: fetchImpl } = fakeProviders();
+  await saveProviderCredentials(requestEnv, input());
+  assert.deepEqual(taken(), []);
+  await collectProviderTraffic(requestEnv, { fetchImpl });
+  assert.deepEqual(taken(), [ids.rs, ids.qiqi, ids.rn]);
+  await collectProviderTraffic(requestEnv, { fetchImpl });
+  assert.deepEqual(taken(), []);
+
+  const list = JSON.parse((await admin({ action: 'list' })).body).servers;
+  assert.equal(list.find(server => server.id === ids.rs).provider_traffic.limit_bytes, 1024 * GB);
+  assert.equal(list.find(server => server.id === ids.crm).provider_traffic, null);
+
+  await admin({ action: 'provider_traffic_clear', provider: 'raksmart' }, { requestEnv });
+  assert.deepEqual(taken(), [ids.rs, ids.qiqi]);
+});

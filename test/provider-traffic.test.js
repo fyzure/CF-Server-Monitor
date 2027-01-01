@@ -2,12 +2,14 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Miniflare } from 'miniflare';
 
-import worker from '../src/index.js';
+globalThis.WebSocketRequestResponsePair ??= class {};
+const { default: worker } = await import('../src/index.js');
+const { MetricsBroadcaster } = await import('../src/durable/MetricsBroadcaster.js');
 import { clearAllCaches } from '../src/utils/cache.js';
-import { clearProviderTrafficCache, deleteProviderTraffic, saveProviderTraffic } from '../src/utils/providerTraffic.js';
+import { attachProviderTraffic, clearProviderTrafficCache, deleteProviderTraffic, getProviderTraffic, saveProviderTraffic } from '../src/utils/providerTraffic.js';
 import { PROVIDER_TRAFFIC_STALE_MS } from '../src/utils/config.js';
 import { initDatabase } from '../src/database/schema.js';
-import { getTrafficLimitSummary } from '../src/frontend/utils/trafficUsage.js';
+import { getTrafficLimitSummary, getTrafficStaleText } from '../src/frontend/utils/trafficUsage.js';
 
 const GB = 1024 ** 3;
 const ctx = { waitUntil() {} };
@@ -79,18 +81,68 @@ test('deleteProviderTraffic 清掉对应服务器的读数', async () => {
   assert.equal((await readServer('rn')).provider_traffic, null);
 });
 
-test('用量条优先用厂商统计，过期或无额度时回退探针', () => {
+test('接入厂商流量的服务器始终用厂商的用量和上限，过期时标出时间', () => {
   const server = { traffic_limit: '1000', net_rx_monthly: 100 * GB, net_tx_monthly: 100 * GB };
-  const provider = { used_bytes: 300 * GB, limit_bytes: 600 * GB, fetched_at: 1, stale: false };
+  const now = Date.now();
+  const provider = { used_bytes: 300 * GB, limit_bytes: 600 * GB, fetched_at: now - 3 * 3600_000, stale: false };
 
-  const fresh = getTrafficLimitSummary({ ...server, provider_traffic: provider });
-  assert.equal(fresh.source, 'provider');
-  assert.equal(fresh.percent, 50);
-  for (const fallback of [null, undefined, { ...provider, stale: true }, { ...provider, limit_bytes: 0 }]) {
-    const summary = getTrafficLimitSummary({ ...server, provider_traffic: fallback });
+  for (const stale of [false, true]) {
+    const summary = getTrafficLimitSummary({ ...server, provider_traffic: { ...provider, stale } });
+    assert.equal(summary.source, 'provider');
+    assert.equal(summary.percent, 50);
+    assert.equal(getTrafficStaleText(summary, 'en', now), stale ? '⏱ 3 hours ago' : '');
+  }
+  assert.equal(getTrafficLimitSummary({ ...server, provider_traffic: { ...provider, limit_bytes: 0 } }).percent, 0);
+  for (const none of [null, undefined]) {
+    const summary = getTrafficLimitSummary({ ...server, provider_traffic: none });
     assert.equal(summary.source, 'agent');
     assert.equal(summary.percent, 20);
+    assert.equal(getTrafficStaleText(summary, 'en', now), '');
   }
-  assert.equal(getTrafficLimitSummary({ provider_traffic: provider }).source, 'provider');
   assert.equal(getTrafficLimitSummary({ traffic_limit: '', provider_traffic: null }), null);
+});
+
+const agentResetDay = async id => {
+  clearProviderTrafficCache();
+  const response = await worker.fetch(new Request('https://example.com/update', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Agent-Config-Schema': '3' },
+    body: JSON.stringify({ id, secret: env.API_SECRET, metrics: { cpu: 1, net_rx_monthly: 5, net_tx_monthly: 6 } })
+  }), env, ctx);
+  assert.equal(response.status, 200);
+  const fromHttp = new URLSearchParams(await response.text()).get('reset_day');
+  const broadcaster = new MetricsBroadcaster({ setWebSocketAutoResponse() {}, getWebSockets: () => [] }, env);
+  const { config } = await broadcaster._loadAgentConfigDescriptor(id, true);
+  assert.equal(String(config.reset_day), fromHttp);
+  return config.reset_day;
+};
+
+test('接入后探针不再每月重置，停用后恢复原来的重置日；其他服务器不变', async () => {
+  await db.prepare('UPDATE servers SET reset_day = 9, history_partition_id = rowid').run();
+  clearAllCaches();
+  assert.equal(await agentResetDay('rn'), 9);
+
+  await saveProviderTraffic(db, [{ id: 'rn', used_bytes: 1, limit_bytes: 2, fetched_at: Date.now() }]);
+  assert.equal(await agentResetDay('rn'), 0);
+  assert.equal(await agentResetDay('other'), 9);
+  const saved = await db.prepare("SELECT reset_day, traffic_limit FROM servers WHERE id = 'rn'").first();
+  assert.deepEqual(saved, { reset_day: 9, traffic_limit: '6000' });
+  const { net_rx_monthly, net_tx_monthly } = (await readServers()).rn;
+  assert.deepEqual([net_rx_monthly, net_tx_monthly], [5, 6]);
+
+  // 读数过期也仍算接入，不会中途恢复重置。
+  await db.prepare('UPDATE provider_traffic SET fetched_at = 1').run();
+  assert.equal(await agentResetDay('rn'), 0);
+
+  await deleteProviderTraffic(db, 'rn');
+  assert.equal(await agentResetDay('rn'), 9);
+});
+
+test('无法判断是否接入时抛出异常，不当作未接入', async () => {
+  clearProviderTrafficCache();
+  const broken = { prepare: () => ({ all: async () => { throw new Error('D1 down'); } }) };
+  await assert.rejects(getProviderTraffic(broken, 'rn'), /D1 down/);
+  const servers = [{ id: 'rn' }];
+  await attachProviderTraffic(broken, servers);
+  assert.equal(servers[0].provider_traffic, null);
 });

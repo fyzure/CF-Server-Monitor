@@ -91,12 +91,20 @@
           <span class="net-up">▲ {{ netOutSpeed }}/s</span>
         </div>
       </div>
-      <div class="stat-row">
+      <div class="stat-row" v-if="sysConfig.show_tf && usesProviderTraffic" :title="trafficLimitTitle">
         <span class="stat-key">TRF</span>
+        <div class="stat-content">
+          <span>{{ formatBytes(trafficLimitSummary.usedBytes) }}</span>
+          <span class="stat-limit">/ 📦 {{ trafficLimitBytesText }}</span>
+          <span v-if="trafficStaleText">{{ trafficStaleText }}</span>
+        </div>
+      </div>
+      <div class="stat-row" :title="usesProviderTraffic ? trans.nicTrafficTip : null">
+        <span class="stat-key">{{ usesProviderTraffic ? 'NIC' : 'TRF' }}</span>
         <div class="stat-content">
           <span class="net-down">▼ {{ totalRxMonthly }}</span>
           <span class="net-up">▲ {{ totalTxMonthly }}</span>
-          <span v-if="sysConfig.show_tf && trafficLimitSummary" class="stat-limit">/ 📦 {{ formatBytes(trafficLimitSummary.limitBytes) }}</span>
+          <span v-if="sysConfig.show_tf && trafficLimitSummary && !usesProviderTraffic" class="stat-limit">/ 📦 {{ trafficLimitBytesText }}</span>
         </div>
       </div>
     </div>
@@ -149,6 +157,9 @@ const {
   trafficUsagePercentText,
   trafficLimitSummary,
   trafficLimitTitle,
+  trafficLimitBytesText,
+  trafficStaleText,
+  usesProviderTraffic,
   getUsageColor,
   tagList,
   tagColorClass,
