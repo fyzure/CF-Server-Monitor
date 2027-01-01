@@ -122,20 +122,30 @@ test('接入后探针不再每月重置，停用后恢复原来的重置日；�
   clearAllCaches();
   assert.equal(await agentResetDay('rn'), 9);
 
-  await saveProviderTraffic(db, [{ id: 'rn', used_bytes: 1, limit_bytes: 2, fetched_at: Date.now() }]);
+  await saveProviderTraffic(db, [{ id: 'rn', used_bytes: 3 * GB, limit_bytes: 6 * GB, fetched_at: Date.now() }]);
   assert.equal(await agentResetDay('rn'), 0);
   assert.equal(await agentResetDay('other'), 9);
   const saved = await db.prepare("SELECT reset_day, traffic_limit FROM servers WHERE id = 'rn'").first();
   assert.deepEqual(saved, { reset_day: 9, traffic_limit: '6000' });
-  const { net_rx_monthly, net_tx_monthly } = (await readServers()).rn;
-  assert.deepEqual([net_rx_monthly, net_tx_monthly], [5, 6]);
+  // 第三方主题按 traffic_limit 和 入+出 算额度，得到的应是厂商数字；网卡累计值另给。
+  for (const server of [(await readServers()).rn, await readServer('rn')]) {
+    assert.deepEqual([server.traffic_limit, server.traffic_calc_type], ['6', 'total']);
+    assert.equal(server.net_rx_monthly + server.net_tx_monthly, 3 * GB);
+    assert.deepEqual([server.provider_traffic.nic_rx_bytes, server.provider_traffic.nic_tx_bytes], [5, 6]);
+    assert.ok(!server.tags);
+  }
+  const other = (await readServers()).other;
+  assert.deepEqual([other.net_rx_monthly, other.net_tx_monthly, other.traffic_limit], [5, 6, '']);
 
   // 读数过期也仍算接入，不会中途恢复重置。
   await db.prepare('UPDATE provider_traffic SET fetched_at = 1').run();
   assert.equal(await agentResetDay('rn'), 0);
+  assert.match((await readServer('rn')).tags, /^⏱ 厂商流量 \d+h$/);
 
   await deleteProviderTraffic(db, 'rn');
   assert.equal(await agentResetDay('rn'), 9);
+  const restored = await readServer('rn');
+  assert.deepEqual([restored.traffic_limit, restored.net_rx_monthly, restored.net_tx_monthly], ['6000', 5, 6]);
 });
 
 test('无法判断是否接入时抛出异常，不当作未接入', async () => {

@@ -90,7 +90,7 @@
         </div>
         <div class="sysinfo-item" v-if="server.net_rx_monthly">
           <span class="sysinfo-label" :title="server.provider_traffic ? trans.nicTrafficTip : null">📊 {{ server.provider_traffic ? trans.nicTraffic : trans.monthlyTraffic }}</span>
-          <span class="sysinfo-value sysinfo-small">↓ {{ formatBytes(server.net_rx_monthly) }} / ↑ {{ formatBytes(server.net_tx_monthly) }}</span>
+          <span class="sysinfo-value sysinfo-small">↓ {{ formatBytes(server.provider_traffic?.nic_rx_bytes ?? server.net_rx_monthly) }} / ↑ {{ formatBytes(server.provider_traffic?.nic_tx_bytes ?? server.net_tx_monthly) }}</span>
         </div>
         <div class="sysinfo-item" v-if="server.net_rx_monthly && !server.provider_traffic">
           <span class="sysinfo-label">📦 {{ trans.monthlyTrafficLimit }}</span>

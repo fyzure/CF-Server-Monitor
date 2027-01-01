@@ -101,3 +101,24 @@ export async function attachProviderTraffic(db, servers) {
     server.provider_traffic = toProviderTraffic(rows.get(String(server.id)));
   }
 }
+
+/**
+ * 第三方主题不认识 provider_traffic，只会用“月流量 / 流量限制”算额度，
+ * 所以公开接口里把这几个字段换成厂商口径；网卡累计值放进 provider_traffic.nic_*_bytes。
+ * 只改响应，不改数据库里保存的设置和历史。需在合并探针指标之后调用。
+ */
+export function applyProviderQuota(server) {
+  const provider = server.provider_traffic;
+  if (!provider) return;
+  provider.nic_rx_bytes = Number(server.net_rx_monthly) || 0;
+  provider.nic_tx_bytes = Number(server.net_tx_monthly) || 0;
+  server.net_rx_monthly = provider.used_bytes;
+  server.net_tx_monthly = 0;
+  server.traffic_calc_type = 'total';
+  server.traffic_limit = provider.limit_bytes > 0 ? String(Math.round(provider.limit_bytes / 1024 ** 3 * 100) / 100) : '';
+  if (provider.stale) {
+    // 主题没有显示读取时间的位置，用标签标出这个数字是多久以前的。
+    const age = `⏱ 厂商流量 ${Math.round((Date.now() - provider.fetched_at) / 3600_000)}h`;
+    server.tags = server.tags ? `${server.tags},${age}` : age;
+  }
+}
