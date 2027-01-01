@@ -1,4 +1,5 @@
-import { deleteProviderTraffic } from '../utils/providerTraffic.js';
+import { forgetProviderServer } from '../services/providerTraffic/index.js';
+import { PROVIDER_TRAFFIC_ADMIN_ACTIONS } from './providerTraffic.js';
 import { buildAuthCookie, buildClearAuthCookie, checkAuth, simpleAuthResponse, validateCredentials, generateToken } from '../middleware/auth.js';
 import { getLatestMetricsForAllServers } from '../database/schema.js';
 import { getAllServers, clearServersListCache } from '../utils/cache.js';
@@ -263,7 +264,7 @@ async function deleteServer(db, id) {
     }
 
     await db.prepare('DELETE FROM servers WHERE id = ?').bind(id).run();
-    await deleteProviderTraffic(db, id);
+    await forgetProviderServer(db, id);
   } catch (err) {
     throw err;
   }
@@ -766,7 +767,8 @@ const AUTHENTICATED_ADMIN_ACTION_HANDLERS = {
   save_theme_options: handleSaveThemeOptionsAction,
   list: handleListAction,
   d1_usage: handleD1UsageAction,
-  send_test_notification: handleSendTestNotificationAction
+  send_test_notification: handleSendTestNotificationAction,
+  ...PROVIDER_TRAFFIC_ADMIN_ACTIONS
 };
 
 // 导出时只取与部署无关的站点/外观字段，避免把凭据和环境绑定配置写进备份文件。
