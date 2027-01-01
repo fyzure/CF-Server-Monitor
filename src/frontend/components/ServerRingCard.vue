@@ -102,7 +102,7 @@
           <span>↓ {{ totalRx }}</span>
         </span>
       </div>
-      <div v-if="sysConfig.show_tf" class="server-card-limit-section">
+      <div v-if="sysConfig.show_tf" class="server-card-limit-section" :title="trafficLimitTitle || null">
         <div class="server-card-limit-header">
           <span>{{ trans.monthlyTraffic }}</span>
           <span>{{ trafficLimitText }}<template v-if="trafficLimitSummary"> | {{ trafficLimitPercentText }}%</template></span>
@@ -164,6 +164,7 @@ const {
   trafficLimitSummary,
   trafficUsagePercent,
   trafficLimitPercentText,
+  trafficLimitTitle,
   trafficLimitText,
   netInSpeed,
   netOutSpeed,

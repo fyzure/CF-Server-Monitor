@@ -1,0 +1,18 @@
+{
+  "monitorUrl": "https://monitor.example.com",
+  "machines": [
+    {
+      "name": "racknerd",
+      "serverId": "<cf-monitor 里的服务器 ID>",
+      "keyVar": "RN_KEY",
+      "hashVar": "RN_HASH"
+    }
+  ],
+  "raksmart": [
+    {
+      "name": "raksmart",
+      "serverId": "<cf-monitor 里的服务器 ID>",
+      "productId": "<客户中心产品页网址里的 id>"
+    }
+  ]
+}

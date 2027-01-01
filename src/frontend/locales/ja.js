@@ -424,6 +424,8 @@ export default {
   jwtSecret: 'JWT Secret',
   monthlyTraffic: '月間トラフィック',
   monthlyTrafficLimit: 'トラフィック上限',
+  providerTraffic: 'プロバイダー集計トラフィック',
+  providerTrafficStale: '古いデータ',
   trafficResetDay: 'トラフィックリセット日',
   trafficResetDayTip: '動的設定（「自動更新スイッチ」を除く）は約 4 分で自動的に反映されます。自動更新スイッチはコマンドを再コピーして実行する必要があります。',
   trafficAlertPercent: 'トラフィック警告しきい値',

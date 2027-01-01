@@ -4,6 +4,7 @@ import { getPublicAssetUrl } from '../utils/config'
 import { currentLang, useTranslation } from '../utils/i18n'
 import { LATENCY_WINDOW, PING } from '../utils/constants'
 import { formatBillingPrice } from '../utils/server.js'
+import { getTrafficLimitSummary } from '../utils/trafficUsage.js'
 
 export const DEFAULT_SERVER_CARD_CONFIG = {
   show_price: true,
@@ -62,24 +63,6 @@ const formatCount = (value) => {
   return number.toLocaleString('en-US')
 }
 
-export const getTrafficUsageBytes = (server) => {
-  const rx = parseFloat(server.net_rx_monthly) || 0
-  const tx = parseFloat(server.net_tx_monthly) || 0
-  const calcType = server.traffic_calc_type || 'total'
-  if (calcType === 'dl') return rx
-  if (calcType === 'ul') return tx
-  if (calcType === 'max') return Math.max(rx, tx)
-  return rx + tx
-}
-
-export const calcTrafficUsagePercent = (server) => {
-  const limit = parseFloat(server.traffic_limit) || 0
-  if (limit <= 0) return 0
-  const limitBytes = limit * 1024 * 1024 * 1024
-  const usedBytes = getTrafficUsageBytes(server)
-  return (usedBytes / limitBytes) * 100
-}
-
 const clampPercent = (value) => {
   const num = Number(value)
   if (!Number.isFinite(num)) return 0
@@ -131,17 +114,12 @@ export function useServerCardData(props) {
     return 0
   })
 
-  const trafficLimitSummary = computed(() => {
-    const limitGb = Number.parseFloat(props.server.traffic_limit) || 0
-    if (limitGb <= 0) return null
-    const limitBytes = limitGb * 1024 * 1024 * 1024
-    const usedBytes = getTrafficUsageBytes(props.server)
-    return {
-      usedBytes,
-      limitBytes,
-      percent: (usedBytes / limitBytes) * 100
-    }
-  })
+  const trafficLimitSummary = computed(() => getTrafficLimitSummary(props.server))
+  const trafficLimitTitle = computed(() => (
+    trafficLimitSummary.value?.source === 'provider'
+      ? `${trans.value.providerTraffic}: ${formatBytes(trafficLimitSummary.value.usedBytes)} / ${formatBytes(trafficLimitSummary.value.limitBytes)}`
+      : ''
+  ))
 
   const trafficUsagePercent = computed(() => trafficLimitSummary.value ? trafficLimitSummary.value.percent : 0)
   const trafficUsagePercentText = computed(() => trafficUsagePercent.value.toFixed(2))
@@ -475,6 +453,7 @@ export function useServerCardData(props) {
     trafficLimitSummary,
     trafficUsagePercent,
     trafficUsagePercentText,
+    trafficLimitTitle,
     trafficLimitPercentText,
     trafficLimitText,
     tagList,

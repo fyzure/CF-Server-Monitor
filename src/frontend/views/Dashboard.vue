@@ -258,12 +258,12 @@
                   <span>{{ server.disk_total > 0 ? ((server.disk_used / server.disk_total) * 100).toFixed(2) : '0.00' }}%</span>
                 </div>
               </td>
-              <td v-if="sysConfig.show_tf && server.traffic_limit">
+              <td v-if="sysConfig.show_tf && getTrafficLimitSummary(server)">
                 <div class="table-stat">
                     <div class="stat-bar-container stat-bar-small table-usage-bar">
-                    <div class="stat-bar-fill" :style="{ width: Math.min(100, calcTrafficUsagePercent(server)) + '%', background: getUsageColor(calcTrafficUsagePercent(server)) }"></div>
+                    <div class="stat-bar-fill" :style="{ width: Math.min(100, getTrafficLimitSummary(server).percent) + '%', background: getUsageColor(getTrafficLimitSummary(server).percent) }"></div>
                   </div>
-                  <span>{{ calcTrafficUsagePercent(server).toFixed(1) }}%</span>
+                  <span>{{ getTrafficLimitSummary(server).percent.toFixed(1) }}%</span>
                 </div>
               </td>
               <td v-else>-</td>
@@ -379,7 +379,8 @@ import Footer from '../components/Footer.vue'
 import OsIcon from '../components/OsIcon.vue'
 import LiveConnectionTimeoutModal from '../components/LiveConnectionTimeoutModal.vue'
 import { fetchConfig, fetchServersAll, fetchServersAllWithProgress, formatBytes, createLiveSocket, getFlagRegionCode, isServerOnline, normalizeLiveSocketTimeoutMinutes } from '../utils/api.js'
-import { calcTrafficUsagePercent, getUsageColor } from '../composables/useServerCardData'
+import { getUsageColor } from '../composables/useServerCardData'
+import { getTrafficLimitSummary } from '../utils/trafficUsage.js'
 import { getTitle, hasMultipleApiBases, getApiBases, getPublicAssetUrl } from '../utils/config'
 import { currentLang, useTranslation } from '../utils/i18n.js'
 import { TIME, DEFAULT_SITE_TITLE, STORAGE, LATENCY_WINDOW } from '../utils/constants'

@@ -1,3 +1,4 @@
+import { deleteProviderTraffic } from '../utils/providerTraffic.js';
 import { buildAuthCookie, buildClearAuthCookie, checkAuth, simpleAuthResponse, validateCredentials, generateToken } from '../middleware/auth.js';
 import { getLatestMetricsForAllServers } from '../database/schema.js';
 import { getAllServers, clearServersListCache } from '../utils/cache.js';
@@ -262,6 +263,7 @@ async function deleteServer(db, id) {
     }
 
     await db.prepare('DELETE FROM servers WHERE id = ?').bind(id).run();
+    await deleteProviderTraffic(db, id);
   } catch (err) {
     throw err;
   }

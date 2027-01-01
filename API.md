@@ -28,6 +28,7 @@
   - [0.6 CORS](#06-cors)
 - [1. 探针上报接口](#1-探针上报接口)
   - [1.1](#11-post-update---指标上报agent-入口) [`POST /update`](#11-post-update---指标上报agent-入口) [- 指标上报（Agent 入口）](#11-post-update---指标上报agent-入口)
+  - [1.2 `POST /provider-traffic` - 厂商流量推送（采集程序入口）](#12-post-provider-traffic---厂商流量推送采集程序入口)
 - [2. 公开 API（前端/管理端共用）](#2-公开-api前端管理端共用)
   - [2.1](#21-get-apiconfig---获取站点配置) [`GET /api/config`](#21-get-apiconfig---获取站点配置) [- 获取站点配置](#21-get-apiconfig---获取站点配置)
   - [2.1.1](#211-post-apitheme_options---保存第三方主题配置) [`POST /api/theme_options`](#211-post-apitheme_options---保存第三方主题配置) [- 保存第三方主题配置](#211-post-apitheme_options---保存第三方主题配置)
@@ -504,6 +505,31 @@ CORS_ALLOWED_ORIGINS=https://status.example.com,https://admin.example.com
 1. `POST /update` 的 `metrics_history` 只写入本次请求中最新的一个样本；`wss://.../update` 首条成功指标立即写入一次，后续按服务器 `report_interval` 最多写入一次 D1。
 2. 触发 Durable Object `MetricsBroadcaster` 内部广播，统一发送 `{type:"batchUpdate", ts, updates:[...]}` 格式，前端按样本时间逐个回放。
 3. 写入 `request.cf.country`（或 `cf-ipcountry` Header）作为该条记录的 `region` 字段。~~服务端会统一转大写。~~ **2026-07-26 修订**：当前按原值入库；Cloudflare 的国家代码通常为大写，但自定义回退 Header 不会被规范化。
+
+***
+
+### 1.2 `POST /provider-traffic` - 厂商流量推送（采集程序入口）
+
+> **鉴权**：`secret` 字段 == `env.API_SECRET`（与 `/update` 相同）
+
+保存厂商 API 统计的已用流量和额度，与探针统计的月流量相互独立。采集程序见 `scripts/provider-traffic/`；厂商凭据不经过 Worker。
+
+```json
+{
+  "secret": "<API_SECRET>",
+  "items": [
+    { "id": "9b2c...", "used_bytes": 858993459200, "limit_bytes": 6442450944000, "fetched_at": 1798792419000 }
+  ]
+}
+```
+
+- `used_bytes` / `limit_bytes`：非负整数，单位字节；`limit_bytes` 为 `0` 表示厂商未给出额度
+- `fetched_at`：从厂商读取的时间（毫秒）；比已存读数更旧的推送会被忽略
+- 单次最多 100 台，请求体最大 64 KB
+
+**Response** `200 OK`：`{ "success": true, "saved": 1, "unknown": [] }`，`unknown` 是 cf-monitor 里不存在的服务器 ID。错误：`400 invalidJson` / `400 Invalid items` / `401 Invalid secret` / `413 Payload too large`。
+
+数据存在独立的 D1 表 `provider_traffic`，首次推送时自动创建，无需执行数据库升级。
 
 ***
 
@@ -1865,6 +1891,7 @@ UUID 缺失或格式非法时返回 `400 { "error": "invalidServerId", "code": 4
 | `expire_date`                                 | string             | 到期日 `YYYY-MM-DD`          |
 | `traffic_limit`                               | string             | 流量上限文本                    |
 | `traffic_calc_type`                           | string             | `total` / 其他              |
+| `provider_traffic`                            | object \| null     | 厂商统计流量 `{ used_bytes, limit_bytes, fetched_at, stale }`；没有推送过为 `null`，超过 50 分钟没有新读数时 `stale` 为 `true`。仅 `/api/servers`、`/api/server` 返回 |
 | `interface`                                   | string             | 指定网卡统计，多个用英文逗号分隔；空值保持自动汇总 |
 | `reset_day`                                   | number             | 流量重置日 `0..31`；`0` 表示不重置 |
 | `collect_interval`                            | number             | 采集间隔枚举：`0` / `1` / `2` / `5` / `10` 秒 |

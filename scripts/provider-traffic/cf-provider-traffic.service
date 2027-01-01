@@ -1,0 +1,14 @@
+[Unit]
+Description=Push provider traffic usage to cf-monitor
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/node /opt/cf-provider-traffic/collect.js --dir /root/.config/cf-traffic
+TimeoutStartSec=180
+NoNewPrivileges=true
+ProtectSystem=strict
+# RAKsmart 会话需要写回配置目录
+ReadWritePaths=/root/.config/cf-traffic
+PrivateTmp=true
