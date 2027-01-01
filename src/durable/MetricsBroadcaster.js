@@ -17,6 +17,7 @@ import { evaluateTrafficAlert } from '../services/notification.js';
 import { ensureServerOptimization } from '../database/indexOptimization.js';
 import { getServerDetail, clearServerDetailCache } from '../utils/cache.js';
 import { getWssReportScheduleState, loadSiteSettings } from '../utils/settings.js';
+import { clearProviderTrafficCache, getProviderTraffic } from '../utils/providerTraffic.js';
 import {
   AGENT_CONFIG_MD5_HEADER,
   AGENT_CONFIG_LEGACY_SCHEMA_VERSION,
@@ -775,12 +776,14 @@ export class MetricsBroadcaster {
   }
 
   async _loadAgentConfigDescriptor(serverId, forceRefresh = false, schemaVersion = AGENT_CONFIG_SCHEMA_VERSION) {
-    const [serverDetail, settings] = await Promise.all([
+    if (forceRefresh) clearProviderTrafficCache();
+    const [serverDetail, settings, providerTraffic] = await Promise.all([
       this._getAgentServerDetail(serverId, forceRefresh),
-      loadSiteSettings(this.env.DB, { forceRefresh })
+      loadSiteSettings(this.env.DB, { forceRefresh }),
+      getProviderTraffic(this.env.DB, serverId)
     ]);
     if (!serverDetail) return null;
-    return describeAgentConfig(serverDetail, settings, schemaVersion);
+    return describeAgentConfig({ ...serverDetail, provider_traffic: providerTraffic }, settings, schemaVersion);
   }
 
   _buildAgentConfigFrame(descriptor) {

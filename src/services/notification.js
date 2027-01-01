@@ -24,6 +24,7 @@ import {
   normalizePctOrNull,
   normalizeTrafficLimitGb
 } from '../utils/traffic.js';
+import { getProviderTraffic } from '../utils/providerTraffic.js';
 import { detectBillingCycle, isEnabledFlag, normalizeBillingCycle, renewExpireDateIfNeeded } from '../utils/serverBilling.js';
 import {
   NOTIFICATION_MAX_RETRIES,
@@ -685,7 +686,13 @@ export async function evaluateTrafficAlert(env, server, metrics, hooks = {}) {
   try {
     if (!env?.DB || !server || !metrics) return;
 
-    const limit = normalizeTrafficLimitGb(server.traffic_limit);
+    // 接入厂商流量的机器只看厂商的用量和上限；读数过期时不判断，避免按旧数字告警。
+    const provider = await getProviderTraffic(env.DB, server.id);
+    if (provider?.stale) return;
+
+    const limit = provider
+      ? Math.round(provider.limit_bytes / GB * 100) / 100
+      : normalizeTrafficLimitGb(server.traffic_limit);
     if (limit <= 0) return; // 未设限额：不监控
 
     const settings = await loadSiteSettings(env.DB);
@@ -696,7 +703,7 @@ export async function evaluateTrafficAlert(env, server, metrics, hooks = {}) {
     if (effectivePct <= 0) return;                 // 阈值关闭 / 该服务器显式关闭
     if (!hasNotificationTarget(settings)) return;  // 未配置通知渠道：不发也不写
 
-    const used = Math.round(getTrafficUsageBytes(
+    const used = Math.round(provider ? provider.used_bytes : getTrafficUsageBytes(
       metrics.net_rx_monthly,
       metrics.net_tx_monthly,
       server.traffic_calc_type

@@ -275,9 +275,11 @@ export function buildAgentConfig(server, settings = null, schemaVersion = AGENT_
   const resetNumber = typeof server?.reset_day === 'number'
     ? server.reset_day
     : Number(server?.reset_day);
-  const resetDay = Number.isInteger(resetNumber) && resetNumber >= 0 && resetNumber <= 31
+  const savedResetDay = Number.isInteger(resetNumber) && resetNumber >= 0 && resetNumber <= 31
     ? resetNumber
     : 1;
+  // 接入厂商流量后由厂商按账期重置，探针只累计网卡流量（0 = 不重置）。保存的重置日不变。
+  const resetDay = server?.provider_traffic ? 0 : savedResetDay;
 
   const resolveNode = (field) => {
     const serverValue = server?.[field];

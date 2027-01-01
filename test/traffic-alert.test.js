@@ -9,6 +9,7 @@ import {
 } from '../src/utils/traffic.js';
 import { evaluateTrafficAlert } from '../src/services/notification.js';
 import { clearSiteSettingsCache } from '../src/utils/settings.js';
+import { clearProviderTrafficCache } from '../src/utils/providerTraffic.js';
 
 // ---- test doubles -------------------------------------------------------
 
@@ -24,7 +25,7 @@ function makeSiteSettings(overrides = {}) {
   };
 }
 
-function makeEnv(siteSettings, { changes = 1 } = {}) {
+function makeEnv(siteSettings, { changes = 1, provider = null } = {}) {
   const writes = [];
   const env = {
     DB: {
@@ -36,7 +37,7 @@ function makeEnv(siteSettings, { changes = 1 } = {}) {
             if (sql.includes("key = 'site_options'")) return { value: JSON.stringify(siteSettings) };
             return null;
           },
-          async all() { return { results: [] }; },
+          async all() { return { results: provider && sql.includes('FROM provider_traffic') ? [provider] : [] }; },
           async run() {
             writes.push({ sql, args: this._args || [] });
             return { success: true, meta: { changes } };
@@ -69,6 +70,7 @@ globalThis.fetch = async () => {
 
 async function run(server, metrics, siteSettings, opts) {
   clearSiteSettingsCache();
+  clearProviderTrafficCache();
   fetchCalls = 0;
   const { env, writes } = makeEnv(siteSettings, opts);
   const patches = [];
@@ -258,4 +260,29 @@ test('meta.changes=0（并发被抢先写）：发送后不刷新缓存', async 
   );
   assert.equal(f, 1, '先通知仍会发出');
   assert.equal(patches.length, 0, 'changes=0 不刷缓存');
+});
+
+test('接入厂商流量：告警只看厂商的用量和上限，读数过期不告警', async () => {
+  const settings = makeSiteSettings({ traffic_alert_threshold: '80' });
+  const provider = { server_id: 'srv-1', used_bytes: 900 * GB, limit_bytes: 1024 * GB, fetched_at: Date.now() };
+  const high = { net_rx_monthly: 5000 * GB, net_tx_monthly: 0 };
+  const low = { net_rx_monthly: 1, net_tx_monthly: 1 };
+  // 探针数字很低、服务器没填限制，也按厂商数字告警。
+  const sent = await run(makeServer({ traffic_limit: '' }), low, settings, { provider });
+  assert.equal(sent.fetchCalls, 1);
+  assert.deepEqual(JSON.parse(sent.writes[0].args[0]), { u: 900 * GB, th: 80, lim: 1024 });
+  // 探针数字很高，厂商用量不高：不告警。
+  for (const quiet of [
+    { ...provider, used_bytes: 100 * GB },
+    { ...provider, fetched_at: Date.now() - 24 * 3600_000 },
+    { ...provider, limit_bytes: 0 }
+  ]) {
+    const result = await run(makeServer(), high, settings, { provider: quiet });
+    assert.equal(result.fetchCalls, 0);
+    assert.equal(result.writes.length, 0);
+  }
+  // 厂商账期重置后用量回落，重新可发。
+  const state = JSON.stringify({ u: 900 * GB, th: 80, lim: 1024 });
+  const reset = await run(makeServer({ traffic_alert_state: state }), high, settings, { provider: { ...provider, used_bytes: GB } });
+  assert.deepEqual(reset.patches, [{ id: 'srv-1', value: null }]);
 });

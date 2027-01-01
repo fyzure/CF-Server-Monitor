@@ -142,8 +142,8 @@
               <span
                 class="spec-text"
                 :class="{ 'spec-copied': isSpecCopied(server, 'traffic_limit') }"
-                @click.stop="emitCopySpec(server, 'traffic_limit', server.traffic_limit ? formatBytes(server.traffic_limit * 1024 * 1024 * 1024) : '')"
-              >{{ server.traffic_limit ? formatBytes(server.traffic_limit * 1024 * 1024 * 1024) : '-' }}</span>
+                @click.stop="emitCopySpec(server, 'traffic_limit', trafficLimitText(server))"
+              >{{ trafficLimitText(server) || '-' }}</span>
             </td>
             <td>
               <span
@@ -179,6 +179,14 @@ import { currentLang } from '../../../utils/i18n'
 import { detectBillingCycle, detectCurrencySymbol, getBillingCycleOption, getLocalizedOptionField, isEnabledFlag, isFreePrice, normalizeCurrency, normalizePrice } from '../../../utils/server.js'
 import OsIcon from '../../../components/OsIcon.vue'
 import HelpTooltip from '../../../components/HelpTooltip.vue'
+
+// 接入厂商流量的服务器显示厂商给出的上限。
+const trafficLimitText = (server) => {
+  const limitBytes = server.provider_traffic
+    ? server.provider_traffic.limit_bytes
+    : (Number(server.traffic_limit) || 0) * 1024 * 1024 * 1024
+  return limitBytes > 0 ? formatBytes(limitBytes) : ''
+}
 
 const props = defineProps({
   trans: { type: Object, required: true },

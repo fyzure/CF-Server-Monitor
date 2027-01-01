@@ -213,6 +213,7 @@
         :trans="trans"
         :show="showBatchEditModal"
         :selected-count="selectedServers.length"
+        :provider-count="getSelectedServerRows().filter(server => server.provider_traffic).length"
         :settings="settings"
         :is-wss-report-enabled="isWssReportEnabled"
         :saving="batchEditing"
@@ -2126,6 +2127,7 @@ const createEditFormFromServer = (server) => ({
     auto_renewal: server.auto_renewal === '1' || server.auto_renewal === 1 || server.auto_renewal === true,
     currency: normalizeCurrency(server.currency || detectCurrencySymbol(server.price) || '¥'),
     expire_date: server.expire_date || '',
+    provider_traffic: server.provider_traffic || null,
     traffic_limit: server.traffic_limit || '',
     traffic_calc_type: server.traffic_calc_type || 'total',
     traffic_alert_percent: server.traffic_alert_percent ?? '',
@@ -2400,6 +2402,8 @@ const closeBatchEditModal = () => {
   showBatchEditModal.value = false
 }
 
+const PROVIDER_MANAGED_FIELDS = ['traffic_limit', 'traffic_calc_type', 'reset_day']
+
 const saveBatchEdit = async () => {
   if (batchEditing.value) return
 
@@ -2428,6 +2432,8 @@ const saveBatchEdit = async () => {
     for (const server of selected) {
       const form = createEditFormFromServer(server)
       for (const field of enabledFields) {
+        // 接入厂商流量的服务器由厂商决定上限和重置，保留它原来保存的值。
+        if (form.provider_traffic && PROVIDER_MANAGED_FIELDS.includes(field)) continue
         form[field] = batchEditForm.value[field]
       }
       const built = buildEditPayloadFromForm(form)

@@ -89,10 +89,10 @@
           <span class="sysinfo-value sysinfo-small">↓ {{ formatBytes(server.net_in_speed) }}/s / ↑ {{ formatBytes(server.net_out_speed) }}/s</span>
         </div>
         <div class="sysinfo-item" v-if="server.net_rx_monthly">
-          <span class="sysinfo-label">📊 {{ trans.monthlyTraffic }}</span>
+          <span class="sysinfo-label" :title="server.provider_traffic ? trans.nicTrafficTip : null">📊 {{ server.provider_traffic ? trans.nicTraffic : trans.monthlyTraffic }}</span>
           <span class="sysinfo-value sysinfo-small">↓ {{ formatBytes(server.net_rx_monthly) }} / ↑ {{ formatBytes(server.net_tx_monthly) }}</span>
         </div>
-        <div class="sysinfo-item" v-if="server.net_rx_monthly">
+        <div class="sysinfo-item" v-if="server.net_rx_monthly && !server.provider_traffic">
           <span class="sysinfo-label">📦 {{ trans.monthlyTrafficLimit }}</span>
           <span class="sysinfo-value sysinfo-small">
             {{ formatBytes(trafficUsageBytes) }}
@@ -101,11 +101,11 @@
           </span>
         </div>
         <div class="sysinfo-item" v-if="server.provider_traffic">
-          <span class="sysinfo-label">🏷️ {{ trans.providerTraffic }}</span>
+          <span class="sysinfo-label">📦 {{ trans.providerTraffic }}</span>
           <span class="sysinfo-value sysinfo-small">
             {{ formatBytes(server.provider_traffic.used_bytes) }}
             /
-            {{ server.provider_traffic.limit_bytes > 0 ? formatBytes(server.provider_traffic.limit_bytes) : 'Unlimited' }}
+            {{ server.provider_traffic.limit_bytes > 0 ? `${formatBytes(server.provider_traffic.limit_bytes)} (${(server.provider_traffic.used_bytes / server.provider_traffic.limit_bytes * 100).toFixed(1)}%)` : 'Unlimited' }}
             · {{ formatTimestamp(server.provider_traffic.fetched_at) }}<template v-if="server.provider_traffic.stale"> ({{ trans.providerTrafficStale }})</template>
           </span>
         </div>

@@ -48,6 +48,7 @@
 
         <div class="batch-edit-section">
           <div class="section-subtitle">{{ trans.monthlyTraffic }}</div>
+          <p v-if="providerCount > 0" class="text-muted text-sm mb-4">{{ trans.providerBatchHint.replace('{count}', providerCount) }}</p>
           <BatchEditField :enabled="enabled.traffic_limit" :label="`${trans.trafficLimit} (GB)`" @toggle="toggleField('traffic_limit', $event)">
             <input type="number" v-model="form.traffic_limit" class="form-input" :disabled="!enabled.traffic_limit" min="0" step="1">
           </BatchEditField>
@@ -180,6 +181,7 @@ defineProps({
   trans: { type: Object, required: true },
   show: { type: Boolean, default: false },
   selectedCount: { type: Number, default: 0 },
+  providerCount: { type: Number, default: 0 },
   settings: { type: Object, required: true },
   isWssReportEnabled: { type: Boolean, default: false },
   saving: { type: Boolean, default: false }

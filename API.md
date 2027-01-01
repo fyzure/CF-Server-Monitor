@@ -1691,6 +1691,7 @@ UUID 缺失或格式非法时返回 `400 { "error": "invalidServerId", "code": 4
 - 凭据只写不读：任何接口都不返回已保存的值，也不在 `export_servers` 里。
 - 凭据和 RAKsmart 会话用 AES-GCM 加密后存入独立的 D1 表 `provider_vault`；更换 `PROVIDER_CREDENTIALS_KEY` 后旧值无法解密，需要重新填写。
 - RAKsmart 登录被拒绝或要求验证时停用自动登录，直到重新保存账号或手动测试。
+- 有厂商读数的服务器：额度、百分比和月流量告警都用厂商的用量和上限（读数过期时保留最后一次的数值，且不告警）；下发给探针的 `reset_day` 固定为 `0`，`net_rx_monthly` / `net_tx_monthly` 变为持续累计。`servers` 表里保存的 `traffic_limit`、`reset_day` 不变，移除机器或清除凭据后恢复使用。
 
 ***
 

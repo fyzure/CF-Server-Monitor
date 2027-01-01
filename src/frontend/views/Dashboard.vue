@@ -263,7 +263,7 @@
                     <div class="stat-bar-container stat-bar-small table-usage-bar">
                     <div class="stat-bar-fill" :style="{ width: Math.min(100, getTrafficLimitSummary(server).percent) + '%', background: getUsageColor(getTrafficLimitSummary(server).percent) }"></div>
                   </div>
-                  <span>{{ getTrafficLimitSummary(server).percent.toFixed(1) }}%</span>
+                  <span>{{ getTrafficLimitSummary(server).percent.toFixed(1) }}% {{ getTrafficStaleText(getTrafficLimitSummary(server), currentLang) }}</span>
                 </div>
               </td>
               <td v-else>-</td>
@@ -380,7 +380,7 @@ import OsIcon from '../components/OsIcon.vue'
 import LiveConnectionTimeoutModal from '../components/LiveConnectionTimeoutModal.vue'
 import { fetchConfig, fetchServersAll, fetchServersAllWithProgress, formatBytes, createLiveSocket, getFlagRegionCode, isServerOnline, normalizeLiveSocketTimeoutMinutes } from '../utils/api.js'
 import { getUsageColor } from '../composables/useServerCardData'
-import { getTrafficLimitSummary } from '../utils/trafficUsage.js'
+import { getTrafficLimitSummary, getTrafficStaleText } from '../utils/trafficUsage.js'
 import { getTitle, hasMultipleApiBases, getApiBases, getPublicAssetUrl } from '../utils/config'
 import { currentLang, useTranslation } from '../utils/i18n.js'
 import { TIME, DEFAULT_SITE_TITLE, STORAGE, LATENCY_WINDOW } from '../utils/constants'

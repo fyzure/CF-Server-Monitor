@@ -47,6 +47,9 @@ export async function deleteProviderTraffic(db, serverId) {
   clearProviderTrafficCache();
 }
 
+// 首次读取前表还不存在，等同于没有接入；其他错误则无法判断是否接入。
+const isMissingTable = error => /no such table/i.test(String(error?.message || error));
+
 async function loadProviderTrafficRows(db) {
   const now = Date.now();
   if (cache && now - cache.time < PROVIDER_TRAFFIC_CACHE_TTL_MS) return cache.rows;
@@ -61,24 +64,40 @@ async function loadProviderTrafficRows(db) {
       time: now
     };
   } catch (e) {
-    // 表不存在或 D1 异常：沿用上次结果，页面回退到探针统计。
     debug('读取厂商流量失败:', e);
-    cache = { rows: cache?.rows || new Map(), time: now };
+    if (!cache && !isMissingTable(e)) throw e;
+    cache = { rows: isMissingTable(e) ? new Map() : cache.rows, time: now };
   }
   return cache.rows;
 }
 
+function toProviderTraffic(row) {
+  return row ? {
+    used_bytes: Number(row.used_bytes) || 0,
+    limit_bytes: Number(row.limit_bytes) || 0,
+    fetched_at: Number(row.fetched_at) || 0,
+    stale: Date.now() - Number(row.fetched_at) > PROVIDER_TRAFFIC_STALE_MS
+  } : null;
+}
+
+/**
+ * 有读数即视为“已接入厂商流量”：额度、用量和告警都以厂商为准，探针不再每月重置。
+ * 移除机器或清除凭据会删掉读数，自动恢复服务器自己保存的限制和重置日。
+ * 无法判断是否接入时抛出异常，调用方应跳过本次处理，而不是当作未接入。
+ */
+export async function getProviderTraffic(db, serverId) {
+  return toProviderTraffic((await loadProviderTrafficRows(db)).get(String(serverId)));
+}
+
+export async function listProviderTrafficServers(db) {
+  clearProviderTrafficCache();
+  return [...(await loadProviderTrafficRows(db)).keys()];
+}
+
 // 始终写入 provider_traffic 字段（无数据为 null），前端合并时才能清掉旧值。
 export async function attachProviderTraffic(db, servers) {
-  const rows = await loadProviderTrafficRows(db);
-  const now = Date.now();
+  const rows = await loadProviderTrafficRows(db).catch(() => new Map());
   for (const server of servers) {
-    const row = rows.get(String(server.id));
-    server.provider_traffic = row ? {
-      used_bytes: Number(row.used_bytes) || 0,
-      limit_bytes: Number(row.limit_bytes) || 0,
-      fetched_at: Number(row.fetched_at) || 0,
-      stale: now - Number(row.fetched_at) > PROVIDER_TRAFFIC_STALE_MS
-    } : null;
+    server.provider_traffic = toProviderTraffic(rows.get(String(server.id)));
   }
 }

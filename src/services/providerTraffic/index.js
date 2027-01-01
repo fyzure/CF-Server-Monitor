@@ -4,7 +4,8 @@
  */
 
 import { getAllServers } from '../../utils/cache.js';
-import { deleteProviderTraffic, saveProviderTraffic } from '../../utils/providerTraffic.js';
+import { scheduleAgentConfigChanged } from '../../utils/agentConfigNotify.js';
+import { deleteProviderTraffic, listProviderTrafficServers, saveProviderTraffic } from '../../utils/providerTraffic.js';
 import { ProviderError } from './http.js';
 import { fetchRackNerdUsage } from './racknerd.js';
 import { CookieJar, fetchRaksmartUsage, loginRaksmart } from './raksmart.js';
@@ -106,7 +107,7 @@ async function readRaksmart({ vault, machines, state, manual, fetchImpl, now, re
 
 /**
  * 读取一次全部已填写凭据的机器。正在读取或保存时直接返回 { busy: true }。
- * 单台失败不影响其他机器；失败的机器保留上次读数，超时后前端回退到探针统计。
+ * 单台失败不影响其他机器；失败的机器保留上次读数，超时后标记为过期。
  */
 export async function collectProviderTraffic(env, { manual = false, fetchImpl = fetch, now = Date.now } = {}) {
   if (!isVaultReady(env)) return { skipped: true };
@@ -139,11 +140,26 @@ export async function collectProviderTraffic(env, { manual = false, fetchImpl = 
     const startedAt = now();
     await readRackNerd({ vault, machines: machines.racknerd, fetchImpl, now, report });
     await readRaksmart({ vault, machines: machines.raksmart, state, manual, fetchImpl, now, report });
-    if (items.length > 0) await saveProviderTraffic(env.DB, items);
+    if (items.length > 0) await notifyAgentsOfChanges(env, () => saveProviderTraffic(env.DB, items));
     await vault.setJson('state', state);
     return { updated: items.length };
   } finally {
     await vault.releaseLock(token);
+  }
+}
+
+// 服务器开始或停止使用厂商流量时，是否每月重置随之改变，要通知对应的探针重新取配置。
+async function notifyAgentsOfChanges(env, operation) {
+  const list = () => listProviderTrafficServers(env.DB).catch(() => null);
+  const before = await list();
+  try {
+    return await operation();
+  } finally {
+    const after = before && await list();
+    if (after) {
+      const changed = [...before.filter(id => !after.includes(id)), ...after.filter(id => !before.includes(id))];
+      await Promise.all(changed.map(id => scheduleAgentConfigChanged(env, null, id)));
+    }
   }
 }
 
@@ -282,7 +298,7 @@ async function withLock(env, callback) {
   const token = await vault.acquireLock(LOCK_TTL_MS);
   if (!token) throw new ProviderError('busy');
   try {
-    await callback(vault);
+    await notifyAgentsOfChanges(env, () => callback(vault));
   } finally {
     await vault.releaseLock(token);
   }
