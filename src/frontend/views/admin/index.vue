@@ -1844,7 +1844,7 @@ const copyCmd = (serverId) => {
   node3.value = node3Value.value
   node4.value = node4Value.value
   networkInterface.value = server?.interface || ''
-  resetDay.value = server?.reset_day ?? 1
+  resetDay.value = server?.provider_traffic ? trans.value.providerNoReset : (server?.reset_day ?? 1)
   rxCorrection.value = server?.rx_correction ?? ''
   txCorrection.value = server?.tx_correction ?? ''
   autoUpdate.value = server?.auto_update === '1' || server?.auto_update === 1 || server?.auto_update === true
