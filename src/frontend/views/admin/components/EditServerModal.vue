@@ -64,7 +64,7 @@
       <div class="form-row mobile-two-row">
         <div class="form-group flex-1">
           <label class="form-label">{{ trans.trafficLimit }} (GB)</label>
-          <input v-if="provider" type="text" name="edit_provider_limit" class="form-input" :value="providerLimitGb" disabled>
+          <input v-if="provider" type="text" name="edit_provider_limit" class="form-input" :value="providerLimitGb" disabled style="opacity: 0.6">
           <input v-else type="number" name="edit_traffic_limit" autocomplete="off" v-model="editForm.traffic_limit" class="form-input" placeholder="e.g. 1000" min="0" step="1">
         </div>
         <div class="form-group flex-1">
@@ -81,7 +81,7 @@
             {{ trans.trafficResetDay }}
             <HelpTooltip :text="trans.trafficResetDayTip" />
           </label>
-          <input v-if="provider" type="text" name="edit_provider_reset" class="form-input" :value="trans.providerNoReset" disabled>
+          <input v-if="provider" type="text" name="edit_provider_reset" class="form-input" :value="trans.providerNoReset" disabled style="opacity: 0.6">
           <select v-else name="edit_reset_day" v-model="editForm.reset_day" class="form-select">
             <option :value="0">0</option>
             <option v-for="day in 31" :key="day" :value="day">{{ day }}</option>
