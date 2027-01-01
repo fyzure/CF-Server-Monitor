@@ -9,4 +9,6 @@ ExecStart=/usr/bin/node /opt/cf-provider-traffic/collect.js --dir /root/.config/
 TimeoutStartSec=180
 NoNewPrivileges=true
 ProtectSystem=strict
+# RAKsmart 会话需要写回配置目录
+ReadWritePaths=/root/.config/cf-traffic
 PrivateTmp=true

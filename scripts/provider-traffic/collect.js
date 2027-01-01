@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * 厂商流量采集：读取 RackNerd（SolusVM 客户端 API）的用量，只把用量数字推送给 cf-monitor。
+ * 厂商流量采集：读取 RackNerd（SolusVM 客户端 API）和 RAKsmart（见 raksmart.js）的用量，
+ * 只把用量数字推送给 cf-monitor。
  *
  *   node collect.js [--dir <配置目录>] [--dry-run]
  *
@@ -14,6 +15,8 @@ import { readFile, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+
+import { collectRaksmart, createStore } from './raksmart.js';
 
 const RACKNERD_API = 'https://ctrl.racknerd.com/api/client/command.php';
 const REQUEST_TIMEOUT_MS = 20_000;
@@ -82,8 +85,9 @@ export async function pushUsage({ url, secret }, items, fetchImpl = fetch) {
 
 const toGb = bytes => (bytes / 1024 ** 3).toFixed(2);
 
-export async function run({ config, env, dryRun = false, fetchImpl = fetch, log = console.log, now = Date.now }) {
-  const secrets = [env.CF_MONITOR_SECRET, ...config.machines.flatMap(machine => [env[machine.keyVar], env[machine.hashVar]])];
+export async function run({ config, env, raksmartStore, dryRun = false, fetchImpl = fetch, log = console.log, now = Date.now }) {
+  const machines = config.machines || [];
+  const secrets = [env.CF_MONITOR_SECRET, ...machines.flatMap(machine => [env[machine.keyVar], env[machine.hashVar]])];
   const items = [];
   let failures = 0;
   const fail = (name, error) => {
@@ -91,17 +95,27 @@ export async function run({ config, env, dryRun = false, fetchImpl = fetch, log 
     log(`[失败] ${name}：${redact(error?.message || error, secrets)}`);
   };
 
-  for (const machine of config.machines) {
+  const succeed = (machine, usage) => {
+    items.push({ id: machine.serverId, ...usage, fetched_at: now() });
+    log(`[读取] ${machine.name}：已用 ${toGb(usage.used_bytes)} GB / 额度 ${toGb(usage.limit_bytes)} GB`);
+  };
+
+  for (const machine of machines) {
     try {
       const key = env[machine.keyVar];
       const hash = env[machine.hashVar];
       if (!key || !hash) throw new Error(`还没有填写 ${machine.keyVar} / ${machine.hashVar}`);
-      const usage = await fetchRackNerdUsage({ key, hash }, fetchImpl);
-      items.push({ id: machine.serverId, ...usage, fetched_at: now() });
-      log(`[读取] ${machine.name}：已用 ${toGb(usage.used_bytes)} GB / 额度 ${toGb(usage.limit_bytes)} GB`);
+      succeed(machine, await fetchRackNerdUsage({ key, hash }, fetchImpl));
     } catch (e) {
       // 单台失败不影响其他机器；cf-monitor 保留它的上次读数，超时后自动标记过期。
       fail(machine.name, e);
+    }
+  }
+
+  if (config.raksmart?.length > 0) {
+    for (const { machine, usage, error } of await collectRaksmart(config.raksmart, raksmartStore, { fetchImpl, log, now })) {
+      if (usage) succeed(machine, usage);
+      else fail(machine.name, error);
     }
   }
 
@@ -138,7 +152,7 @@ async function main(argv) {
     ...await readPrivateEnv(path.join(dir, 'credentials.env')),
     ...await readPrivateEnv(path.join(dir, 'monitor.env'), dryRun)
   };
-  const failures = await run({ config, env, dryRun });
+  const failures = await run({ config, env, raksmartStore: createStore(dir), dryRun });
   if (failures > 0) process.exitCode = 1;
 }
 
