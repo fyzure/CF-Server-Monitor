@@ -2,7 +2,7 @@ import { checkAuth, simpleAuthResponse } from '../middleware/auth.js';
 import { getDashboardLatencyHistory, getLatestMetrics, getLatestMetricsForAllServers } from '../database/schema.js';
 import { getAllServers, getServerDetail } from '../utils/cache.js';
 import { mergeMetricsIntoServer, coerceNumericMetricFields } from '../utils/metrics.js';
-import { attachProviderTraffic } from '../utils/providerTraffic.js';
+import { applyProviderQuota, attachProviderTraffic } from '../utils/providerTraffic.js';
 import { normalizeLongHistoryPoints } from '../utils/settings.js';
 import { createSuccessResponse, createBadRequestResponse, createNotFoundResponse } from '../utils/errors.js';
 import {
@@ -201,6 +201,7 @@ export async function handleServerAPI(request, env, sys) {
     attachProviderTraffic(env.DB, [server])
   ]);
   mergeMetricsIntoServer(server, latestMetrics);
+  applyProviderQuota(server);
   server.latestReportUpdates = realtimeState.latestReportUpdates;
   server.sysConfig = {
     long_history_points: Number(normalizeLongHistoryPoints(sys.long_history_points))
@@ -245,6 +246,7 @@ export async function handleServersAPI(request, env, sys) {
       isOnline = (now - latestMetrics.timestamp) < 300000;
       mergeMetricsIntoServer(server, latestMetrics);
     }
+    applyProviderQuota(server);
     normalizePublicIpFields(server);
     
     if (isOnline) {

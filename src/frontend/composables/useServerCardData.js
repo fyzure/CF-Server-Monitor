@@ -156,8 +156,9 @@ export function useServerCardData(props) {
   const connPair = computed(() => `${tcpConn.value} / ${udpConn.value}`)
   const totalRx = computed(() => formatBytes(props.server.net_rx))
   const totalTx = computed(() => formatBytes(props.server.net_tx))
-  const totalRxMonthly = computed(() => formatBytes(props.server.net_rx_monthly))
-  const totalTxMonthly = computed(() => formatBytes(props.server.net_tx_monthly))
+  // 接入厂商流量后这里显示网卡累计值，额度另用厂商数字。
+  const totalRxMonthly = computed(() => formatBytes(props.server.provider_traffic?.nic_rx_bytes ?? props.server.net_rx_monthly))
+  const totalTxMonthly = computed(() => formatBytes(props.server.provider_traffic?.nic_tx_bytes ?? props.server.net_tx_monthly))
   const priceText = computed(() => formatBillingPrice(props.server, currentLang.value))
 
   const formatDateOnly = (value) => {
