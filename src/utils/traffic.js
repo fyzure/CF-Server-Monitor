@@ -2,7 +2,7 @@
  * 月流量告警共用工具
  * - 规范化：limit(GB) 与阈值百分比，读写两侧唯一入口，避免 "1000"/"1000.0"/1000 之类
  *   字符串/浮点格式差异导致相等判定失真。
- * - getTrafficUsageBytes：与前端 useServerCardData.getTrafficUsageBytes 算法逐一对齐
+ * - getTrafficUsageBytes：与前端 trafficUsage.getTrafficUsageBytes 算法逐一对齐
  *   （total/ul/dl/max，GB = 1024³）。
  */
 

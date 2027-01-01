@@ -100,6 +100,15 @@
             {{ server.traffic_limit ? formatBytes(server.traffic_limit * 1024 * 1024 * 1024) : 'Unlimited' }}
           </span>
         </div>
+        <div class="sysinfo-item" v-if="server.provider_traffic">
+          <span class="sysinfo-label">🏷️ {{ trans.providerTraffic }}</span>
+          <span class="sysinfo-value sysinfo-small">
+            {{ formatBytes(server.provider_traffic.used_bytes) }}
+            /
+            {{ server.provider_traffic.limit_bytes > 0 ? formatBytes(server.provider_traffic.limit_bytes) : 'Unlimited' }}
+            · {{ formatTimestamp(server.provider_traffic.fetched_at) }}<template v-if="server.provider_traffic.stale"> ({{ trans.providerTrafficStale }})</template>
+          </span>
+        </div>
         <div class="sysinfo-item">
           <span class="sysinfo-label">🕐 {{ trans.bootTime }}</span>
           <span class="sysinfo-value sysinfo-small">{{ formatTimestamp(server.boot_time) }}</span>
@@ -404,7 +413,7 @@ import OsIcon from '../components/OsIcon.vue'
 import LiveConnectionTimeoutModal from '../components/LiveConnectionTimeoutModal.vue'
 import { fetchServerDetail, fetchAllHistory, fetchConfig, formatBytes, createLiveSocket, getFlagRegionCode, isServerOnline, normalizeLiveSocketTimeoutMinutes } from '../utils/api.js'
 import { isAdminLoggedIn } from '../utils/http'
-import { getTrafficUsageBytes } from '../composables/useServerCardData'
+import { getTrafficUsageBytes } from '../utils/trafficUsage.js'
 import { getPublicAssetUrl } from '../utils/config.js'
 import Chart from 'chart.js/auto'
 import { t, useTranslation } from '../utils/i18n'

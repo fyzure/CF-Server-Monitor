@@ -424,6 +424,8 @@ export default {
   jwtSecret: 'JWT Secret',
   monthlyTraffic: 'Tráfico mensual',
   monthlyTrafficLimit: 'Límite de tráfico',
+  providerTraffic: 'Tráfico según el proveedor',
+  providerTrafficStale: 'desactualizado',
   trafficResetDay: 'Día de reinicio del tráfico',
   trafficResetDayTip: 'Las configuraciones dinámicas (excepto el "Interruptor de actualización automática") se aplican automáticamente en unos 4 minutos; el Interruptor de actualización automática requiere volver a copiar y ejecutar el comando.',
   trafficAlertPercent: 'Umbral de alerta de tráfico',

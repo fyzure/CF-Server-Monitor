@@ -424,6 +424,8 @@ export default {
   jwtSecret: 'JWT 密钥',
   monthlyTraffic: '月流量',
   monthlyTrafficLimit: '月流量限制',
+  providerTraffic: '厂商统计流量',
+  providerTrafficStale: '已过期',
   trafficResetDay: '流量重置日',
   trafficResetDayTip: '动态配置（除“自动更新开关”外）约4分钟自动生效；自动更新开关需重新复制命令执行。',
   trafficAlertPercent: '月流量告警阈值',

@@ -424,6 +424,8 @@ export default {
   jwtSecret: 'Secret JWT',
   monthlyTraffic: 'Trafic mensuel',
   monthlyTrafficLimit: 'Limite de trafic',
+  providerTraffic: 'Trafic selon le fournisseur',
+  providerTrafficStale: 'obsolète',
   trafficResetDay: 'Jour de réinitialisation',
   trafficResetDayTip: 'Les configurations dynamiques (sauf « Interrupteur de mise à jour auto ») prennent effet automatiquement en 4 minutes environ ; l’interrupteur de mise à jour auto nécessite de recopier et réexécuter la commande.',
   trafficAlertPercent: 'Seuil d’alerte de trafic',

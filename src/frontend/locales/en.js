@@ -424,6 +424,8 @@ export default {
   jwtSecret: 'JWT Secret',
   monthlyTraffic: 'Monthly Traffic',
   monthlyTrafficLimit: 'Traffic Limit',
+  providerTraffic: 'Provider Traffic',
+  providerTrafficStale: 'outdated',
   trafficResetDay: 'Traffic Reset Day',
   trafficResetDayTip: 'Dynamic configurations (except "Auto-Update Switch") take effect automatically in about 4 minutes; the Auto-Update Switch requires re-copying and executing the command.',
   trafficAlertPercent: 'Traffic Alert Threshold',

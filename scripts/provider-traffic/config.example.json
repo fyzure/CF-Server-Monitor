@@ -1,0 +1,11 @@
+{
+  "monitorUrl": "https://monitor.example.com",
+  "machines": [
+    {
+      "name": "racknerd",
+      "serverId": "<cf-monitor 里的服务器 ID>",
+      "keyVar": "RN_KEY",
+      "hashVar": "RN_HASH"
+    }
+  ]
+}

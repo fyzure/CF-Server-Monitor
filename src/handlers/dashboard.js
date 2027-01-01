@@ -2,6 +2,7 @@ import { checkAuth, simpleAuthResponse } from '../middleware/auth.js';
 import { getDashboardLatencyHistory, getLatestMetrics, getLatestMetricsForAllServers } from '../database/schema.js';
 import { getAllServers, getServerDetail } from '../utils/cache.js';
 import { mergeMetricsIntoServer, coerceNumericMetricFields } from '../utils/metrics.js';
+import { attachProviderTraffic } from '../utils/providerTraffic.js';
 import { normalizeLongHistoryPoints } from '../utils/settings.js';
 import { createSuccessResponse, createBadRequestResponse, createNotFoundResponse } from '../utils/errors.js';
 import {
@@ -196,7 +197,8 @@ export async function handleServerAPI(request, env, sys) {
   
   const [latestMetrics, realtimeState] = await Promise.all([
     getLatestMetrics(env.DB, id, server),
-    getRealtimeStateForServers(env, [id])
+    getRealtimeStateForServers(env, [id]),
+    attachProviderTraffic(env.DB, [server])
   ]);
   mergeMetricsIntoServer(server, latestMetrics);
   server.latestReportUpdates = realtimeState.latestReportUpdates;
@@ -224,7 +226,8 @@ export async function handleServersAPI(request, env, sys) {
     getRealtimeStateForServers(env, serverIds),
     shouldIncludeLatencyHistory
       ? getDashboardLatencyHistory(env.DB, results)
-      : Promise.resolve(new Map())
+      : Promise.resolve(new Map()),
+    attachProviderTraffic(env.DB, results)
   ]);
   attachLatencyHistoryToServers(results, latencyHistory);
   

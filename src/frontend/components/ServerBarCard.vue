@@ -59,10 +59,10 @@
           <span class="stat-value">{{ diskPercent.toFixed(2) }}%</span>
         </div>
       </div>
-      <div class="stat-row" v-if="sysConfig.show_tf">
+      <div class="stat-row" v-if="sysConfig.show_tf" :title="trafficLimitTitle || null">
         <span class="stat-key">USE</span>
         <div class="stat-content stat-content-meter">
-          <template v-if="server.traffic_limit">
+          <template v-if="trafficLimitSummary">
             <div class="stat-bar-container">
               <div class="stat-bar-fill" :style="{ width: Math.min(100, trafficUsagePercent) + '%', background: getUsageColor(trafficUsagePercent) }"></div>
             </div>
@@ -96,7 +96,7 @@
         <div class="stat-content">
           <span class="net-down">▼ {{ totalRxMonthly }}</span>
           <span class="net-up">▲ {{ totalTxMonthly }}</span>
-          <span v-if="sysConfig.show_tf && server.traffic_limit" class="stat-limit">/ 📦 {{ formatBytes(server.traffic_limit * 1024 * 1024 * 1024) }}</span>
+          <span v-if="sysConfig.show_tf && trafficLimitSummary" class="stat-limit">/ 📦 {{ formatBytes(trafficLimitSummary.limitBytes) }}</span>
         </div>
       </div>
     </div>
@@ -147,6 +147,8 @@ const {
   diskPercent,
   trafficUsagePercent,
   trafficUsagePercentText,
+  trafficLimitSummary,
+  trafficLimitTitle,
   getUsageColor,
   tagList,
   tagColorClass,

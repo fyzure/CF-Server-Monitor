@@ -424,6 +424,8 @@ export default {
   jwtSecret: 'JWT Secret',
   monthlyTraffic: 'Trafik Bulanan',
   monthlyTrafficLimit: 'Batas Trafik',
+  providerTraffic: 'Trafik Menurut Penyedia',
+  providerTrafficStale: 'kedaluwarsa',
   trafficResetDay: 'Hari Reset Trafik',
   trafficResetDayTip: 'Konfigurasi dinamis (kecuali "Sakelar Pembaruan Otomatis") berlaku otomatis dalam sekitar 4 menit; Sakelar Pembaruan Otomatis perlu menyalin ulang dan menjalankan perintah.',
   trafficAlertPercent: 'Ambang Peringatan Trafik',
