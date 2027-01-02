@@ -472,8 +472,8 @@ export default {
     const minute = now.getUTCMinutes();
     
     if (cron === '*/1 * * * *') {
-      // 厂商流量每 15 分钟读取一次，避开整点任务；独立运行，不受本轮其他检测影响。
-      if (minute % 15 === 7) ctx.waitUntil(runScheduledProviderTraffic(env));
+      // 厂商流量每小时第 7 分钟读取一次，避开整点任务；独立运行，不受本轮其他检测影响。
+      if (minute === 7) ctx.waitUntil(runScheduledProviderTraffic(env));
       if (day === 0 && hour === 0 && minute < 5) {
         debug('[Cron] 每周日0:00-0:05表轮换期间，跳过离线节点检测');
       } else {

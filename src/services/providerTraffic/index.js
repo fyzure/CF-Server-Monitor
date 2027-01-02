@@ -12,8 +12,8 @@ import { CookieJar, fetchRaksmartUsage, loginRaksmart } from './raksmart.js';
 import { createVault, isVaultReady } from './vault.js';
 
 const LOCK_TTL_MS = 2 * 60_000;
-// 会话频繁失效时，自动登录也至少间隔 1 小时。
-export const AUTO_LOGIN_INTERVAL_MS = 60 * 60_000;
+// 会话频繁失效时限制自动登录次数。比每小时的读取间隔略短，否则几秒误差就会让登录隔次跳过。
+export const AUTO_LOGIN_INTERVAL_MS = 50 * 60_000;
 const MAX_MACHINES = 50;
 
 const RAKSMART_SECRET = 'secret:raksmart';

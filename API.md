@@ -1886,7 +1886,7 @@ UUID 缺失或格式非法时返回 `400 { "error": "invalidServerId", "code": 4
 | `expire_date`                                 | string             | 到期日 `YYYY-MM-DD`          |
 | `traffic_limit`                               | string             | 流量上限文本                    |
 | `traffic_calc_type`                           | string             | `total` / 其他              |
-| `provider_traffic`                            | object \| null     | 厂商统计流量 `{ used_bytes, limit_bytes, fetched_at, stale }`；没有读取过为 `null`，超过 90 分钟没有新读数时 `stale` 为 `true`。仅 `/api/servers`、`/api/server` 返回 |
+| `provider_traffic`                            | object \| null     | 厂商统计流量 `{ used_bytes, limit_bytes, fetched_at, stale }`；没有读取过为 `null`，超过 150 分钟没有新读数时 `stale` 为 `true`。仅 `/api/servers`、`/api/server` 返回 |
 | `interface`                                   | string             | 指定网卡统计，多个用英文逗号分隔；空值保持自动汇总 |
 | `reset_day`                                   | number             | 流量重置日 `0..31`；`0` 表示不重置 |
 | `collect_interval`                            | number             | 采集间隔枚举：`0` / `1` / `2` / `5` / `10` 秒 |

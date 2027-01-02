@@ -34,8 +34,8 @@ export const UPDATE_MAX_BATCH_SAMPLES = 300;
 export const UPDATE_MAX_REQUEST_BYTES = 512 * 1024;
 export const UPDATE_FRONTEND_SUBSCRIBER_CHECK_INTERVAL_MS = 5 * 60 * 1000;
 
-// 厂商流量：定时任务每 15 分钟读取一次。自动登录最多每小时一次，所以 90 分钟没有新读数才视为过期并回退探针统计。
-export const PROVIDER_TRAFFIC_STALE_MS = 90 * 60 * 1000;
+// 厂商流量：定时任务每小时读取一次。允许漏读一次，150 分钟没有新读数才视为过期。
+export const PROVIDER_TRAFFIC_STALE_MS = 150 * 60 * 1000;
 export const PROVIDER_TRAFFIC_CACHE_TTL_MS = 60 * 1000;
 
 // Agent WSS 上报策略：默认历史写入间隔、服务器配置缓存，以及无前端订阅时的最小上报间隔。

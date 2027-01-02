@@ -165,7 +165,7 @@ test('读取四台：单台失败不影响其他，报错里的凭据被隐去',
   assert.equal(status.running, false);
 });
 
-test('会话会复用；失效后一小时内不自动登录，之后只登录一次', async () => {
+test('会话会复用；失效后在登录间隔内不自动登录，之后只登录一次', async () => {
   await saveProviderCredentials(env, input());
   const site = fakeProviders();
   let time = Date.now();
@@ -306,11 +306,11 @@ test('手动测试走后台执行，使用全局 fetch', async t => {
   assert.equal(JSON.parse((await admin({ action: 'provider_traffic_status' })).body).status.raksmart.machines[0].result.ok, true);
 });
 
-test('定时任务只在每 15 分钟的第 7 分钟读取', async t => {
+test('定时任务只在每小时第 7 分钟读取', async t => {
   await saveProviderCredentials(env, input());
   const site = fakeProviders();
   t.mock.method(globalThis, 'fetch', site.fetch);
-  for (const [time, expected] of [['2027-01-05T10:06:00Z', 0], ['2027-01-05T10:22:00Z', 1]]) {
+  for (const [time, expected] of [['2027-01-05T10:06:00Z', 0], ['2027-01-05T10:22:00Z', 0], ['2027-01-05T11:07:00Z', 1]]) {
     t.mock.timers.enable({ apis: ['Date'], now: Date.parse(time) });
     const pending = [];
     await worker.scheduled({ cron: '*/1 * * * *' }, env, { waitUntil: promise => pending.push(promise) });
